@@ -17,7 +17,9 @@ sm2 --start DISA_RETURNS_ALL
 The backend and submission must have their test-only routers enabled. Setup and teardown use
 `DELETE /disa-returns-backend/test-only/monthly-returns/cleanup` to clear all backend returns and work items, and
 `POST /disa-returns-submission/test-only/monthly-returns/cleanup` to clear submission returns and work items
-only for the Z-references used by the run.
+only for the Z-references used by the run. The suite generates references in `Z800000`–`Z999999`, which cannot overlap
+with the fixed four-digit stub fixtures. Use Returns Backend and Returns Submission builds that accept six-digit
+references on their test-only endpoints.
 
 ### Logging
 
@@ -29,16 +31,16 @@ Do **NOT** run a full performance test against staging from your local machine. 
 
 ## Tests
 
-Run smoke test (locally) as follows:
+Run a local smoke test with one user per journey:
 
 ```bash
-sbt -Dperftest.runSmokeTest=true -DrunLocal=true gatling:test
+./smoke-run-tests.sh
 ```
 
-Run full performance test (locally) as follows:
+Run formatting checks and the full local performance test at the configured loads:
 
 ```bash
-sbt -DrunLocal=true gatling:test
+./local-run-tests.sh
 ```
 
 Run smoke test (staging) as follows:

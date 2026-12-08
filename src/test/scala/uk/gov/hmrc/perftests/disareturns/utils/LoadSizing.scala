@@ -25,10 +25,9 @@ object LoadSizing {
     nilReturn: Vector[String]
   )
 
-  val reservedReferences: Set[String] = Set("Z1400", "Z1500", "Z1503")
-
-  private val noLoad        = 0.0001d
-  private val namespaceSize = 100000000 - reservedReferences.size
+  private val noLoad          = 0.0001d
+  private val firstZReference = 800000
+  private val namespaceSize   = 200000
 
   def userCount(
     smoke: Boolean,
@@ -65,12 +64,7 @@ object LoadSizing {
       s"Required $total Z-references exceed the $namespaceSize available references"
     )
 
-    val references = Iterator
-      .from(0)
-      .map(value => f"Z$value%04d")
-      .filterNot(reservedReferences)
-      .take(total.toInt)
-      .toVector
+    val references = Vector.tabulate(total.toInt)(index => f"Z${firstZReference + index}%06d")
 
     AllocatedReferences(
       fileUpload = references.take(fileUploadCount),
