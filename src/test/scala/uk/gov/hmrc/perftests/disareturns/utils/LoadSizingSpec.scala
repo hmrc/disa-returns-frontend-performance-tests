@@ -18,7 +18,7 @@ package uk.gov.hmrc.perftests.disareturns.utils
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import uk.gov.hmrc.perftests.disareturns.utils.LoadSizing.{allocate, reservedReferences, userCount}
+import uk.gov.hmrc.perftests.disareturns.utils.LoadSizing.{allocate, userCount}
 
 import scala.concurrent.duration.DurationInt
 
@@ -62,30 +62,30 @@ class LoadSizingSpec extends AnyWordSpec with Matchers {
   }
 
   "allocate" should {
-    "exclude reserved references and keep allocations unique and disjoint" in {
-      val allocated = allocate(fileUploadCount = 1501, nilReturnCount = 1501)
+    "allocate distinct six-digit references at the 1000 percent Jenkins load" in {
+      val allocated = allocate(fileUploadCount = 16200, nilReturnCount = 16200)
       val all       = allocated.fileUpload ++ allocated.nilReturn
 
-      all.toSet    should contain noElementsOf reservedReferences
-      all.distinct should have size all.size
+      all.forall(_.matches("Z[89][0-9]{5}")) shouldBe true
+      all.distinct                             should have size 32400
     }
 
     "reject namespace overflow" in {
       val error = intercept[IllegalArgumentException](
-        allocate(fileUploadCount = 99999998, nilReturnCount = 0)
+        allocate(fileUploadCount = 200000, nilReturnCount = 1)
       )
-      error.getMessage should include("exceed the 99999997 available references")
+      error.getMessage should include("exceed the 200000 available references")
     }
 
     "support smoke allocations" in {
       val allocated = allocate(fileUploadCount = 1, nilReturnCount = 1)
 
-      allocated.fileUpload shouldBe Vector("Z0000")
-      allocated.nilReturn  shouldBe Vector("Z0001")
+      allocated.fileUpload shouldBe Vector("Z800000")
+      allocated.nilReturn  shouldBe Vector("Z800001")
     }
 
-    "allocate references with more than four digits" in {
-      allocate(fileUploadCount = 10001, nilReturnCount = 0).fileUpload should contain("Z10000")
+    "allocate the last available reference without spilling into seven digits" in {
+      allocate(fileUploadCount = 199999, nilReturnCount = 1).nilReturn shouldBe Vector("Z999999")
     }
   }
 }
