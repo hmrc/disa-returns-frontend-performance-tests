@@ -21,8 +21,8 @@ import uk.gov.hmrc.performance.conf.ServicesConfiguration
 object AppConfig extends ServicesConfiguration {
   val disaBaseUrl: String                         = baseUrlFor("disa-returns-frontend")
   val disaRoute: String                           = "/submit-manage-isas-return"
-  val authHost: String                            = baseUrlFor("auth-login-api")
-  val authWizardUrl: String                       = s"$authHost/auth-login-stub/gg-sign-in"
+  val authStubHost: String                        = baseUrlFor("auth-login-stub")
+  val disaAccountHost: String                     = baseUrlFor("disa-account")
   val disaReturnsSubmissionHost: String           = baseUrlFor("disa-returns-submission")
   val submissionOverridesPath: String             = "/disa-returns-submission/test-only/overrides"
   val submissionMonthlyReturnsCleanupPath: String = "/disa-returns-submission/test-only/monthly-returns/cleanup"

@@ -17,58 +17,38 @@
 package uk.gov.hmrc.perftests.disareturns.utils
 
 import scala.concurrent.duration.FiniteDuration
+import io.gatling.core.Predef._
+import io.gatling.core.controller.inject.open.OpenInjectionSupport
 
 object LoadSizing {
 
-  final case class AllocatedReferences(
-    fileUpload: Vector[String],
-    nilReturn: Vector[String]
-  )
-
-  private val noLoad          = 0.0001d
-  private val firstZReference = 800000
-  private val namespaceSize   = 200000
+  private val noLoad = 0.0001d
 
   def userCount(
-    smoke: Boolean,
     journeyLoad: Double,
     loadFactor: Double,
     rampUpTime: FiniteDuration,
     constantRateTime: FiniteDuration,
     rampDownTime: FiniteDuration
-  ): Int =
-    if (smoke) 1
-    else {
-      require(journeyLoad >= 0, "journeyLoad must not be negative")
-      require(loadFactor >= 0, "loadFactor must not be negative")
+  ): Int = {
+    require(journeyLoad >= 0 && journeyLoad.isFinite, "journeyLoad must be finite and not negative")
+    require(loadFactor >= 0 && loadFactor.isFinite, "loadFactor must be finite and not negative")
+    require(constantRateTime.toSeconds > 1, "The constant duration must exceed one second")
 
-      val configuredRate = journeyLoad * loadFactor
-      val rate           =
-        if ((constantRateTime.toSeconds * configuredRate).toInt < 1)
-          1d / (constantRateTime.toSeconds - 1)
-        else configuredRate
+    val configuredRate = journeyLoad * loadFactor
+    val rate           =
+      if ((constantRateTime.toSeconds * configuredRate).toInt < 1)
+        1d / (constantRateTime.toSeconds - 1)
+      else configuredRate
 
-      val rampUpUsers   = ((noLoad + (rate - noLoad) / 2) * rampUpTime.toSeconds).toLong
-      val constantUsers = (constantRateTime.toSeconds * rate).round
-      val rampDownUsers = ((rate + (noLoad - rate) / 2) * rampDownTime.toSeconds).toLong
-      Math.toIntExact(rampUpUsers + constantUsers + rampDownUsers)
-    }
-
-  def allocate(fileUploadCount: Int, nilReturnCount: Int): AllocatedReferences = {
-    require(fileUploadCount >= 0, "fileUploadCount must not be negative")
-    require(nilReturnCount >= 0, "nilReturnCount must not be negative")
-
-    val total = fileUploadCount.toLong + nilReturnCount.toLong
-    require(
-      total <= namespaceSize,
-      s"Required $total Z-references exceed the $namespaceSize available references"
+    // Count the same ramp/steady/ramp steps the runner injects, using Gatling's
+    // own rounding. This allocates enough unique sessions before measurement;
+    // the steps here are counted only, not used to drive the simulation.
+    val steps = List(
+      rampUsersPerSec(noLoad).to(rate).during(rampUpTime),
+      constantUsersPerSec(rate).during(constantRateTime),
+      rampUsersPerSec(rate).to(noLoad).during(rampDownTime)
     )
-
-    val references = Vector.tabulate(total.toInt)(index => f"Z${firstZReference + index}%06d")
-
-    AllocatedReferences(
-      fileUpload = references.take(fileUploadCount),
-      nilReturn = references.drop(fileUploadCount)
-    )
+    Math.toIntExact(OpenInjectionSupport.OpenInjectionProfileFactory.profile(steps).totalUserCount.get)
   }
 }

@@ -18,9 +18,6 @@ package uk.gov.hmrc.perftests.disareturns
 
 import io.gatling.core.Predef._
 import io.gatling.core.action.builder.ActionBuilder
-import io.gatling.core.check.CheckBuilder
-import io.gatling.core.check.css.CssCheckType
-import jodd.lagarto.dom.NodeSelector
 import io.gatling.http.Predef._
 import io.gatling.http.request.builder.HttpRequestBuilder
 import uk.gov.hmrc.performance.conf.ServicesConfiguration
@@ -31,7 +28,7 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
 object MonthlyReturnsRequests extends ServicesConfiguration {
 
   val fileProcessingPollInterval: FiniteDuration = 2.seconds
-  val fileProcessingMaxWait: FiniteDuration      = 5.minutes
+  val fileProcessingMaxWait: FiniteDuration      = readProperty("perftest.fileProcessingMaxWaitMinutes", "15").toInt.minutes
 
   private val uploadedReportFilesPath = s"$disaRoute/uploaded-report-files"
 
@@ -71,15 +68,13 @@ object MonthlyReturnsRequests extends ServicesConfiguration {
       .check(status.is(303))
       .check(headerRegex("Location", """/file-processing\?(?:.*&)?key=([^&]+)""").saveAs("uploadReference"))
 
-  val postCsvFileUpload: HttpRequestBuilder =
-    postFileUpload("Post a valid CSV File Upload", "data/isa-monthly-return-3000.csv", "text/csv")
+  val postVolumeFileUpload: HttpRequestBuilder =
+    postFileUpload("Upload #{format} file with #{rowCount} rows", "#{filePath}", "#{contentType}")
 
-  val postXlsxFileUpload: HttpRequestBuilder =
-    postFileUpload(
-      "Post a valid XLSX File Upload",
-      "data/isa-monthly-return-3000.xlsx",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
+  val navigateToSubmissionCompletePage: HttpRequestBuilder =
+    http("Navigate to Submission Complete Page")
+      .get(s"$disaBaseUrl$disaRoute/submission-complete")
+      .check(status.is(200))
 
   val navigateToFileProcessingPage: HttpRequestBuilder =
     http("Navigate to File Processing Page")
@@ -90,15 +85,8 @@ object MonthlyReturnsRequests extends ServicesConfiguration {
     http("Navigate to Uploaded Report Files Page")
       .get(s"$disaBaseUrl$uploadedReportFilesPath")
       .check(status.is(200))
+      .check(css(".hmrc-list-with-actions .govuk-summary-list__key").transform(_.trim).is("#{fileName}"))
       .check(css("input[name=csrfToken]", "value").saveAs("csrfToken"))
-
-  val postYesUploadedReportFilesPage: HttpRequestBuilder =
-    http("Post 'yes' on Uploaded Report Files Page")
-      .post(s"$disaBaseUrl$uploadedReportFilesPath": String)
-      .formParam("value", "yes")
-      .formParam("csrfToken", "#{csrfToken}")
-      .check(status.is(303))
-      .check(header("Location").is(s"$disaRoute/file-upload"))
 
   val postNoUploadedReportFilesPage: HttpRequestBuilder =
     http("Post 'no' on Uploaded Report Files Page")
