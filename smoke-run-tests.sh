@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-sbt -Dperftest.runSmokeTest=true -DrunLocal=true "Gatling / test"
+sbt -DrunLocal=true -Dperftest.runSmokeTest=true \
+  "Gatling / testOnly uk.gov.hmrc.perftests.disareturns.DisaReturnsSimulation"

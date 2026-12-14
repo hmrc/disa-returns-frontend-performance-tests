@@ -3,4 +3,4 @@ set -euo pipefail
 
 sbt scalafmtCheckAll scalafmtSbtCheck
 
-sbt -DrunLocal=true "Gatling / test"
+sbt -DrunLocal=true "Gatling / testOnly uk.gov.hmrc.perftests.disareturns.DisaReturnsSimulation"
